@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF ⇄ Word Converter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+</head>
+<body>
+
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+<div class="bg-orb orb-3"></div>
+
+<header class="topbar">
+    <div class="logo">
+        <span class="logo-mark">⇄</span>
+        <span class="logo-text">PaperFlow</span>
+    </div>
+    <div class="topbar-tag">Local · Private · No login</div>
+</header>
+
+<main class="container">
+
+    <section class="hero">
+        <h1>Convert <span class="grad-pdf">PDF</span> &amp; <span class="grad-word">Word</span><br>without the cloud.</h1>
+        <p class="sub">Drag a file in, pick a direction, get your conversion. Files never leave your machine.</p>
+    </section>
+
+    <!-- Mode picker -->
+    <section class="mode-picker">
+        <button class="mode-card active" data-mode="word2pdf">
+            <div class="mode-icons">
+                <span class="badge word">DOCX</span>
+                <span class="arrow">→</span>
+                <span class="badge pdf">PDF</span>
+            </div>
+            <h3>Word to PDF</h3>
+            <p>Convert .docx / .doc to a polished PDF.</p>
+        </button>
+
+        <button class="mode-card" data-mode="pdf2word">
+            <div class="mode-icons">
+                <span class="badge pdf">PDF</span>
+                <span class="arrow">→</span>
+                <span class="badge word">DOCX</span>
+            </div>
+            <h3>PDF to Word</h3>
+            <p>Turn a PDF back into an editable .docx.</p>
+        </button>
+    </section>
+
+    <!-- Drop zone -->
+    <section class="dropzone-wrap">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a file here or click to browse">
+            <input type="file" id="file-input" hidden />
+            <div class="dz-inner">
+                <div class="dz-icon">
+                    <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 16V4"/>
+                        <path d="M7 9l5-5 5 5"/>
+                        <path d="M5 18v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+                    </svg>
+                </div>
+                <div class="dz-title">Drop your file here</div>
+                <div class="dz-sub">or <span class="link">click to browse</span></div>
+                <div class="dz-meta" id="dz-accept-hint">Accepted: .docx, .doc</div>
+            </div>
+        </div>
+
+        <!-- Selected file panel -->
+        <div id="file-panel" class="file-panel hidden">
+            <div class="fp-row">
+                <div class="fp-icon" id="fp-icon">📄</div>
+                <div class="fp-meta">
+                    <div class="fp-name" id="fp-name">—</div>
+                    <div class="fp-size" id="fp-size">—</div>
+                </div>
+                <button class="fp-remove" id="fp-remove" title="Remove">✕</button>
+            </div>
+            <button id="convert-btn" class="convert-btn">
+                <span class="btn-text">Convert</span>
+                <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+        </div>
+
+        <!-- Result panel -->
+        <div id="result-panel" class="result-panel hidden">
+            <div class="success-tick">
+                <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+            </div>
+            <h3 id="result-title">Conversion complete</h3>
+            <p id="result-sub" class="result-sub">Your file is ready to download.</p>
+            <div class="result-actions">
+                <a id="download-link" class="convert-btn solid" href="#" download>⬇  Download file</a>
+                <button id="restart-btn" class="ghost-btn">Convert another</button>
+            </div>
+        </div>
+
+        <!-- Error -->
+        <div id="error-panel" class="error-panel hidden">
+            <div class="err-icon">!</div>
+            <div>
+                <div class="err-title">Something went wrong</div>
+                <div class="err-msg" id="err-msg">—</div>
+            </div>
+            <button class="ghost-btn small" id="err-dismiss">Dismiss</button>
+        </div>
+    </section>
+
+    <section class="features">
+        <div class="feature">
+            <div class="feat-ico">🔒</div>
+            <h4>100% Local</h4>
+            <p>All processing runs on your PC. No upload to any external server.</p>
+        </div>
+        <div class="feature">
+            <div class="feat-ico">🎯</div>
+            <h4>Loss-less</h4>
+            <p>Uses MS Word for Word→PDF and a layout-aware engine for PDF→Word.</p>
+        </div>
+        <div class="feature">
+            <div class="feat-ico">⚡</div>
+            <h4>No limits</h4>
+            <p>No login, no quotas, no watermarks. Files up to 500&nbsp;MB.</p>
+        </div>
+    </section>
+
+</main>
+
+<footer class="footer">
+    <span>PaperFlow · Self-hosted · Built with Flask + docx2pdf + pdf2docx</span>
+</footer>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
