@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PDF ⇄ Word Converter</title>
+    <title>PaperFlow — PDF & Office tools</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,42 +27,57 @@
 <main class="container">
 
     <section class="hero">
-        <h1>Convert <span class="grad-pdf">PDF</span> &amp; <span class="grad-word">Word</span><br>without the cloud.</h1>
-        <p class="sub">Drag a file in, pick a direction, get your conversion. Files never leave your machine.</p>
+        <h1>Every <span class="grad-pdf">PDF</span> &amp; <span class="grad-word">Office</span> tool<br>you need — <span class="grad-good">on your PC.</span></h1>
+        <p class="sub">Convert, merge, and split — without uploading anything to the cloud.</p>
     </section>
 
-    <!-- Mode picker -->
-    <section class="mode-picker">
-        <button class="mode-card active" data-mode="word2pdf">
-            <div class="mode-icons">
-                <span class="badge word">DOCX</span>
-                <span class="arrow">→</span>
-                <span class="badge pdf">PDF</span>
-            </div>
+    <!-- Tool grid -->
+    <section class="tool-grid">
+        <button class="tool-card active" data-tool="word2pdf">
+            <div class="tool-icons"><span class="badge word">DOCX</span><span class="arrow">→</span><span class="badge pdf">PDF</span></div>
             <h3>Word to PDF</h3>
             <p>Convert .docx / .doc to a polished PDF.</p>
         </button>
 
-        <button class="mode-card" data-mode="pdf2word">
-            <div class="mode-icons">
-                <span class="badge pdf">PDF</span>
-                <span class="arrow">→</span>
-                <span class="badge word">DOCX</span>
-            </div>
+        <button class="tool-card" data-tool="pdf2word">
+            <div class="tool-icons"><span class="badge pdf">PDF</span><span class="arrow">→</span><span class="badge word">DOCX</span></div>
             <h3>PDF to Word</h3>
-            <p>Turn a PDF back into an editable .docx.</p>
+            <p>Editable .docx with fonts, colors, and tables intact.</p>
+        </button>
+
+        <button class="tool-card" data-tool="excel2pdf">
+            <div class="tool-icons"><span class="badge excel">XLSX</span><span class="arrow">→</span><span class="badge pdf">PDF</span></div>
+            <h3>Excel to PDF</h3>
+            <p>Spreadsheets to print-ready PDFs.</p>
+        </button>
+
+        <button class="tool-card" data-tool="ppt2pdf">
+            <div class="tool-icons"><span class="badge ppt">PPTX</span><span class="arrow">→</span><span class="badge pdf">PDF</span></div>
+            <h3>PowerPoint to PDF</h3>
+            <p>Slides exported as full-fidelity PDFs.</p>
+        </button>
+
+        <button class="tool-card" data-tool="merge">
+            <div class="tool-icons"><span class="badge pdf">PDF</span><span class="arrow">+</span><span class="badge pdf">PDF</span></div>
+            <h3>Merge PDF</h3>
+            <p>Combine PDFs in any order. Lossless.</p>
+        </button>
+
+        <button class="tool-card" data-tool="split">
+            <div class="tool-icons"><span class="badge pdf">PDF</span><span class="arrow">⇨</span><span class="badge pdf">…</span></div>
+            <h3>Split PDF</h3>
+            <p>Pull single pages or ranges into new PDFs.</p>
         </button>
     </section>
 
-    <!-- Drop zone -->
-    <section class="dropzone-wrap">
+    <!-- ============== Single-file workflow (word/pdf/excel/ppt) ============== -->
+    <section class="dropzone-wrap workflow" id="workflow-single">
         <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a file here or click to browse">
             <input type="file" id="file-input" hidden />
             <div class="dz-inner">
                 <div class="dz-icon">
                     <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 16V4"/>
-                        <path d="M7 9l5-5 5 5"/>
+                        <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/>
                         <path d="M5 18v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
                     </svg>
                 </div>
@@ -72,7 +87,6 @@
             </div>
         </div>
 
-        <!-- Selected file panel -->
         <div id="file-panel" class="file-panel hidden">
             <div class="fp-row">
                 <div class="fp-icon" id="fp-icon">📄</div>
@@ -82,48 +96,121 @@
                 </div>
                 <button class="fp-remove" id="fp-remove" title="Remove">✕</button>
             </div>
-            <button id="convert-btn" class="convert-btn">
+            <button id="convert-btn" class="primary-btn">
                 <span class="btn-text">Convert</span>
                 <span class="btn-spinner" aria-hidden="true"></span>
             </button>
         </div>
+    </section>
 
-        <!-- Result panel -->
-        <div id="result-panel" class="result-panel hidden">
-            <div class="success-tick">
-                <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                </svg>
-            </div>
-            <h3 id="result-title">Conversion complete</h3>
-            <p id="result-sub" class="result-sub">Your file is ready to download.</p>
-            <div class="result-actions">
-                <a id="download-link" class="convert-btn solid" href="#" download>⬇  Download file</a>
-                <button id="restart-btn" class="ghost-btn">Convert another</button>
+    <!-- ============== Merge workflow ============== -->
+    <section class="dropzone-wrap workflow hidden" id="workflow-merge">
+        <div id="dropzone-merge" class="dropzone" tabindex="0">
+            <input type="file" id="file-input-merge" hidden multiple accept=".pdf" />
+            <div class="dz-inner">
+                <div class="dz-icon">
+                    <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/>
+                        <path d="M5 18v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+                    </svg>
+                </div>
+                <div class="dz-title">Drop your PDFs here</div>
+                <div class="dz-sub">or <span class="link">click to browse</span> &nbsp;·&nbsp; pick at least 2</div>
+                <div class="dz-meta">Drag rows below to reorder</div>
             </div>
         </div>
 
-        <!-- Error -->
-        <div id="error-panel" class="error-panel hidden">
-            <div class="err-icon">!</div>
-            <div>
-                <div class="err-title">Something went wrong</div>
-                <div class="err-msg" id="err-msg">—</div>
+        <ul id="merge-list" class="merge-list"></ul>
+
+        <button id="merge-btn" class="primary-btn hidden">
+            <span class="btn-text">Merge PDFs</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+        </button>
+    </section>
+
+    <!-- ============== Split workflow ============== -->
+    <section class="dropzone-wrap workflow hidden" id="workflow-split">
+        <div id="dropzone-split" class="dropzone" tabindex="0">
+            <input type="file" id="file-input-split" hidden accept=".pdf" />
+            <div class="dz-inner">
+                <div class="dz-icon">
+                    <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/>
+                        <path d="M5 18v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+                    </svg>
+                </div>
+                <div class="dz-title">Drop your PDF here</div>
+                <div class="dz-sub">or <span class="link">click to browse</span></div>
+                <div class="dz-meta">Accepted: .pdf</div>
             </div>
-            <button class="ghost-btn small" id="err-dismiss">Dismiss</button>
+        </div>
+
+        <div id="split-panel" class="file-panel hidden">
+            <div class="fp-row">
+                <div class="fp-icon">📕</div>
+                <div class="fp-meta">
+                    <div class="fp-name" id="split-name">—</div>
+                    <div class="fp-size" id="split-size">—</div>
+                </div>
+                <button class="fp-remove" id="split-remove" title="Remove">✕</button>
+            </div>
+
+            <div class="split-options">
+                <label class="radio">
+                    <input type="radio" name="split-mode" value="ranges" checked />
+                    <span>Custom ranges</span>
+                </label>
+                <label class="radio">
+                    <input type="radio" name="split-mode" value="individual" />
+                    <span>Every page as its own PDF</span>
+                </label>
+            </div>
+
+            <input type="text" id="split-ranges" class="text-input"
+                   placeholder='e.g. 1-3, 5, 7-10' autocomplete="off" />
+            <div class="hint">Pages are 1-indexed. Output is a ZIP containing one PDF per range.</div>
+
+            <button id="split-btn" class="primary-btn">
+                <span class="btn-text">Split PDF</span>
+                <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
         </div>
     </section>
+
+    <!-- ============== Result & error (shared) ============== -->
+    <div id="result-panel" class="result-panel hidden">
+        <div class="success-tick">
+            <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+            </svg>
+        </div>
+        <h3 id="result-title">Done</h3>
+        <p id="result-sub" class="result-sub">Your file is ready to download.</p>
+        <div class="result-actions">
+            <a id="download-link" class="primary-btn solid" href="#" download>⬇  Download</a>
+            <button id="restart-btn" class="ghost-btn">Run another</button>
+        </div>
+    </div>
+
+    <div id="error-panel" class="error-panel hidden">
+        <div class="err-icon">!</div>
+        <div>
+            <div class="err-title">Something went wrong</div>
+            <div class="err-msg" id="err-msg">—</div>
+        </div>
+        <button class="ghost-btn small" id="err-dismiss">Dismiss</button>
+    </div>
 
     <section class="features">
         <div class="feature">
             <div class="feat-ico">🔒</div>
             <h4>100% Local</h4>
-            <p>All processing runs on your PC. No upload to any external server.</p>
+            <p>All processing runs on your PC. Files never leave the machine.</p>
         </div>
         <div class="feature">
             <div class="feat-ico">🎯</div>
             <h4>Loss-less</h4>
-            <p>Uses MS Word for Word→PDF and a layout-aware engine for PDF→Word.</p>
+            <p>Office apps drive the conversions; merges & splits copy pages byte-for-byte.</p>
         </div>
         <div class="feature">
             <div class="feat-ico">⚡</div>
@@ -135,7 +222,7 @@
 </main>
 
 <footer class="footer">
-    <span>PaperFlow · Self-hosted · Built with Flask + docx2pdf + pdf2docx</span>
+    <span>PaperFlow · Self-hosted · Built with Flask · Office COM · PyMuPDF</span>
 </footer>
 
 <script src="{{ url_for('static', filename='js/script.js') }}"></script>

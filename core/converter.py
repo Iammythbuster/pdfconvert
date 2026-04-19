@@ -68,6 +68,20 @@ class WdConst:
     wdDoNotSaveChanges = 0
 
 
+class XlConst:
+    """Excel automation constants."""
+    xlTypePDF          = 0   # XlFixedFormatType
+    xlQualityStandard  = 0   # XlFixedFormatQuality (high quality, vector)
+    xlQualityMinimum   = 1
+
+
+class PpConst:
+    """PowerPoint automation constants."""
+    ppSaveAsPDF             = 32  # PpSaveAsFileType
+    ppFixedFormatTypePDF    = 2
+    ppFixedFormatIntentPrint = 2  # high quality, print-ready
+
+
 class ConversionError(RuntimeError):
     """Raised for any user-visible conversion failure."""
 
@@ -84,8 +98,10 @@ class ConversionResult:
 # Engine
 # ---------------------------------------------------------------------------
 class ConversionEngine:
-    SUPPORTED_WORD_EXTS = {".docx", ".doc"}
-    SUPPORTED_PDF_EXTS = {".pdf"}
+    SUPPORTED_WORD_EXTS  = {".docx", ".doc"}
+    SUPPORTED_PDF_EXTS   = {".pdf"}
+    SUPPORTED_EXCEL_EXTS = {".xlsx", ".xls", ".xlsm", ".xlsb", ".csv"}
+    SUPPORTED_PPT_EXTS   = {".pptx", ".ppt", ".pptm"}
 
     def __init__(self, workspace: Path):
         self.workspace = Path(workspace)
@@ -97,7 +113,7 @@ class ConversionEngine:
     def convert(
         self,
         input_path: Path,
-        mode: Literal["word2pdf", "pdf2word"],
+        mode: Literal["word2pdf", "pdf2word", "excel2pdf", "ppt2pdf"],
         original_name: Optional[str] = None,
     ) -> ConversionResult:
         input_path = Path(input_path)
@@ -113,6 +129,12 @@ class ConversionEngine:
         if mode == "pdf2word":
             self._validate_ext(input_path, self.SUPPORTED_PDF_EXTS, "PDF")
             return self._pdf_to_word(input_path, stem)
+        if mode == "excel2pdf":
+            self._validate_ext(input_path, self.SUPPORTED_EXCEL_EXTS, "Excel")
+            return self._excel_to_pdf(input_path, stem)
+        if mode == "ppt2pdf":
+            self._validate_ext(input_path, self.SUPPORTED_PPT_EXTS, "PowerPoint")
+            return self._powerpoint_to_pdf(input_path, stem)
         raise ConversionError(f"Unknown conversion mode: {mode!r}")
 
     # ------------------------------------------------------------------
@@ -316,6 +338,129 @@ class ConversionEngine:
             shutil.move(str(tmp_out), output_path)
 
     # ------------------------------------------------------------------
+    # Excel -> PDF  (Excel.Workbook.ExportAsFixedFormat)
+    # ------------------------------------------------------------------
+    def _excel_to_pdf(self, input_path: Path, stem: str) -> ConversionResult:
+        """
+        Use Excel's ExportAsFixedFormat with standard quality (vector
+        text, embedded fonts). Exports the entire workbook (all visible
+        sheets) to a single PDF, preserving print areas, page breaks,
+        and cell formatting.
+        """
+        unique_id = uuid.uuid4().hex[:8]
+        output_name = f"{stem}.pdf"
+        output_path = self.workspace / f"{stem}__{unique_id}.pdf"
+
+        with tempfile.TemporaryDirectory(prefix="x2p_") as tmpdir:
+            tmp_in = Path(tmpdir) / f"input{input_path.suffix.lower()}"
+            tmp_out = Path(tmpdir) / "output.pdf"
+            shutil.copy2(input_path, tmp_in)
+
+            with _WORD_LOCK:  # reuse the Office-COM serialization lock
+                self._init_com()
+                excel = None
+                wb = None
+                try:
+                    excel = self._spawn_excel()
+                    wb = excel.Workbooks.Open(
+                        Filename=str(tmp_in.resolve()),
+                        ReadOnly=True,
+                        UpdateLinks=0,
+                        AddToMru=False,
+                    )
+                    wb.ExportAsFixedFormat(
+                        Type=XlConst.xlTypePDF,
+                        Filename=str(tmp_out.resolve()),
+                        Quality=XlConst.xlQualityStandard,
+                        IncludeDocProperties=True,
+                        IgnorePrintAreas=False,
+                        OpenAfterPublish=False,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    raise ConversionError(
+                        f"Excel→PDF failed: {exc}. Make sure Microsoft "
+                        "Excel is installed and the workbook isn't password-protected."
+                    ) from exc
+                finally:
+                    self._safe_close_workbook(wb)
+                    self._safe_quit(excel)
+                    self._uninit_com()
+
+            if not tmp_out.exists() or tmp_out.stat().st_size == 0:
+                raise ConversionError("Excel produced no PDF output.")
+
+            shutil.move(str(tmp_out), output_path)
+
+        logger.info("Excel→PDF OK: %s (%d bytes)", output_path.name, output_path.stat().st_size)
+        return ConversionResult(
+            output_path=output_path,
+            output_name=output_name,
+            size_bytes=output_path.stat().st_size,
+            mode="excel2pdf",
+        )
+
+    # ------------------------------------------------------------------
+    # PowerPoint -> PDF  (Presentation.SaveAs ppSaveAsPDF)
+    # ------------------------------------------------------------------
+    def _powerpoint_to_pdf(self, input_path: Path, stem: str) -> ConversionResult:
+        """
+        Use PowerPoint's native SaveAs to PDF. PowerPoint's PDF export
+        preserves slide layouts, master fonts, animations-as-static-frames,
+        and embedded media exactly as they appear on the slide.
+
+        Note: PowerPoint cannot be made fully invisible (Visible=False is
+        not honored on every version), but WithWindow=False on Open
+        prevents a window from appearing.
+        """
+        unique_id = uuid.uuid4().hex[:8]
+        output_name = f"{stem}.pdf"
+        output_path = self.workspace / f"{stem}__{unique_id}.pdf"
+
+        with tempfile.TemporaryDirectory(prefix="p2p_") as tmpdir:
+            tmp_in = Path(tmpdir) / f"input{input_path.suffix.lower()}"
+            tmp_out = Path(tmpdir) / "output.pdf"
+            shutil.copy2(input_path, tmp_in)
+
+            with _WORD_LOCK:
+                self._init_com()
+                ppt = None
+                pres = None
+                try:
+                    ppt = self._spawn_powerpoint()
+                    pres = ppt.Presentations.Open(
+                        FileName=str(tmp_in.resolve()),
+                        ReadOnly=True,
+                        Untitled=False,
+                        WithWindow=False,
+                    )
+                    pres.SaveAs(
+                        str(tmp_out.resolve()),
+                        PpConst.ppSaveAsPDF,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    raise ConversionError(
+                        f"PowerPoint→PDF failed: {exc}. Make sure Microsoft "
+                        "PowerPoint is installed and the file isn't password-protected."
+                    ) from exc
+                finally:
+                    self._safe_close_presentation(pres)
+                    self._safe_quit(ppt)
+                    self._uninit_com()
+
+            if not tmp_out.exists() or tmp_out.stat().st_size == 0:
+                raise ConversionError("PowerPoint produced no PDF output.")
+
+            shutil.move(str(tmp_out), output_path)
+
+        logger.info("PPT→PDF OK: %s (%d bytes)", output_path.name, output_path.stat().st_size)
+        return ConversionResult(
+            output_path=output_path,
+            output_name=output_name,
+            size_bytes=output_path.stat().st_size,
+            mode="ppt2pdf",
+        )
+
+    # ------------------------------------------------------------------
     # COM / Word helpers
     # ------------------------------------------------------------------
     @staticmethod
@@ -346,6 +491,70 @@ class ConversionEngine:
         except Exception:  # noqa: BLE001
             pass
         return word
+
+    @staticmethod
+    def _spawn_excel():
+        """Launch a fresh hidden Excel process via DispatchEx."""
+        try:
+            import win32com.client  # type: ignore
+        except ImportError as exc:
+            raise ConversionError("pywin32 is not installed.") from exc
+        try:
+            excel = win32com.client.DispatchEx("Excel.Application")
+        except Exception as exc:  # noqa: BLE001
+            raise ConversionError(
+                "Microsoft Excel is not installed or is not COM-accessible."
+            ) from exc
+        try:
+            excel.Visible = False
+            excel.DisplayAlerts = False
+            excel.ScreenUpdating = False
+            excel.AskToUpdateLinks = False
+            excel.EnableEvents = False
+        except Exception:  # noqa: BLE001
+            pass
+        return excel
+
+    @staticmethod
+    def _spawn_powerpoint():
+        """
+        Launch PowerPoint via DispatchEx. PowerPoint can't always be made
+        Visible=False (some versions throw), so we tolerate either case
+        and rely on WithWindow=False on Presentations.Open instead.
+        """
+        try:
+            import win32com.client  # type: ignore
+        except ImportError as exc:
+            raise ConversionError("pywin32 is not installed.") from exc
+        try:
+            ppt = win32com.client.DispatchEx("PowerPoint.Application")
+        except Exception as exc:  # noqa: BLE001
+            raise ConversionError(
+                "Microsoft PowerPoint is not installed or is not COM-accessible."
+            ) from exc
+        try:
+            ppt.DisplayAlerts = 1  # ppAlertsNone
+        except Exception:  # noqa: BLE001
+            pass
+        return ppt
+
+    @staticmethod
+    def _safe_close_workbook(wb) -> None:
+        if wb is None:
+            return
+        try:
+            wb.Close(SaveChanges=False)
+        except Exception:  # noqa: BLE001
+            pass
+
+    @staticmethod
+    def _safe_close_presentation(pres) -> None:
+        if pres is None:
+            return
+        try:
+            pres.Close()
+        except Exception:  # noqa: BLE001
+            pass
 
     @staticmethod
     def _suppress_pdf_prompt(word) -> None:
@@ -381,11 +590,17 @@ class ConversionEngine:
             pass
 
     @staticmethod
-    def _safe_quit(word) -> None:
-        if word is None:
+    def _safe_quit(app) -> None:
+        """Quit any Office application — Word takes SaveChanges, others don't."""
+        if app is None:
             return
         try:
-            word.Quit(SaveChanges=WdConst.wdDoNotSaveChanges)
+            app.Quit(SaveChanges=WdConst.wdDoNotSaveChanges)
+            return
+        except Exception:  # noqa: BLE001 — some apps reject the kwarg
+            pass
+        try:
+            app.Quit()
         except Exception:  # noqa: BLE001
             pass
 
